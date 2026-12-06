@@ -1,0 +1,68 @@
+@startuml
+left to right direction
+
+actor "Guest\n(Гість)" as Guest
+actor "User\n(Користувач)" as User
+actor "Participant\n(Учасник)" as Participant
+actor "ProblemSetter\n(Автор задач)" as ProblemSetter
+actor "Moderator\n(Модератор)" as Moderator
+
+actor "SandboxRunner\n(Ізольована пісочниця)" as SandboxRunner <<system>>
+actor "PlagiarismEngine\n(Сервіс антиплагіату)" as PlagiarismEngine <<system>>
+
+Guest <|-- User
+User <|-- Participant
+User <|-- ProblemSetter
+User <|-- Moderator
+
+rectangle "CodeArena (Платформа для змагань з програмування)" {
+  usecase "UC01: Переглянути контести\nта архів задач" as UC01
+  usecase "UC02: Переглянути таблицю\nрезультатів" as UC02
+  usecase "UC03: Автентифікуватися\nта керувати профілем" as UC03
+
+  usecase "UC04: Зареєструватися\nна контест" as UC04
+  usecase "UC05: Сформувати команду\nдля контесту" as UC05
+
+  usecase "UC06: Відправити розв'язок\nна перевірку" as UC06
+  usecase "UC07: Валідувати код,\nмову та ліміти" as UC07
+  usecase "UC08: Виконати перевірку\nв пісочниці" as UC08
+
+  usecase "UC09: Переглянути вердикт\nі протокол тестів" as UC09
+  usecase "UC10: Подати апеляцію\nна вердикт" as UC10
+
+  usecase "UC11: Обмінятися уточненнями\n(Clarification)" as UC11
+
+  usecase "UC12: Керувати контестом\nі задачами" as UC12
+  usecase "UC13: Налаштувати тестові\nнабори та ліміти" as UC13
+  usecase "UC14: Запустити перетестування\nрозв'язків (Rejudge)" as UC14
+
+  usecase "UC15: Перевірити звіти\nантиплагіату" as UC15
+  usecase "UC16: Дискваліфікувати\nрозв'язок або учасника" as UC16
+}
+
+Guest -- UC01
+Guest -- UC02
+
+User -- UC03
+
+Participant -- UC04
+Participant -- UC06
+Participant -- UC09
+Participant -- UC11
+
+ProblemSetter -- UC11
+ProblemSetter -- UC12
+
+Moderator -- UC15
+
+UC08 -- SandboxRunner
+UC15 -- PlagiarismEngine
+
+UC05 .> UC04 : <<extend>>
+UC06 .> UC07 : <<include>>
+UC06 .> UC08 : <<include>>
+UC10 .> UC09 : <<extend>>
+UC12 .> UC13 : <<include>>
+UC14 .> UC12 : <<extend>>
+UC16 .> UC15 : <<extend>>
+@enduml

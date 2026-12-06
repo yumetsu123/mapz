@@ -1,0 +1,20 @@
+@startuml
+class Contest {
+  - id: String
+  - title: String
+  - startTime: DateTime
+  - endTime: DateTime
+  + addProblem(problem: Problem): void
+}
+
+class Problem {
+  - id: String
+  - code: String
+  - title: String
+  - timeLimitMs: int
+  - memoryLimitMb: int
+  + validateLimits(): boolean
+}
+
+Contest "1" *-- "1..*" Problem : містить
+@enduml
