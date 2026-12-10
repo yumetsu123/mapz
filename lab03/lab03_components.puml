@@ -1,72 +1,77 @@
 @startuml
-skinparam linetype polyline
-skinparam nodesep 50
-skinparam ranksep 65
+left to right direction
 skinparam componentStyle uml2
+skinparam nodesep 35
+skinparam ranksep 60
 
 component "WebClient" as WebClient
+interface "IGatewayApi" as IGatewayApi
 
 package "CodeArena Platform" {
   component "ApiGateway" as ApiGateway
+
+  interface "IIdentityApi" as IIdentityApi
+  interface "IContestApi" as IContestApi
+  interface "IScoreboardApi" as IScoreboardApi
+  interface "ISubmissionApi" as ISubmissionApi
+  interface "IFairnessApi" as IFairnessApi
+
   component "IdentityService" as IdentityService
   component "ContestService" as ContestService
   component "SubmissionService" as SubmissionService
-  component "JudgeOrchestrator" as JudgeOrchestrator
   component "FairnessService" as FairnessService
 
   queue "JudgeQueue" as JudgeQueue
+  component "JudgeOrchestrator" as JudgeOrchestrator
   database "MainDatabase" as MainDB
 }
+
+interface "ISandboxApi" as ISandboxApi
+interface "IPlagiarismApi" as IPlagiarismApi
 
 component "SandboxRunner" as SandboxRunner <<external>>
 component "PlagiarismEngine" as PlagiarismEngine <<external>>
 
-interface "IGatewayApi" as IGatewayApi
-interface "IIdentityApi" as IIdentityApi
-interface "IContestApi" as IContestApi
-interface "IScoreboardApi" as IScoreboardApi
-interface "ISubmissionApi" as ISubmissionApi
-interface "IFairnessApi" as IFairnessApi
-interface "ISandboxApi" as ISandboxApi
-interface "IPlagiarismApi" as IPlagiarismApi
-
-' Надані інтерфейси (Provided — "льодяник")
-ApiGateway -- IGatewayApi
-IdentityService -- IIdentityApi
-ContestService -- IContestApi
-ContestService -- IScoreboardApi
-SubmissionService -- ISubmissionApi
-FairnessService -- IFairnessApi
-SandboxRunner -- ISandboxApi
-PlagiarismEngine -- IPlagiarismApi
-
-' Необхідні інтерфейси (Required — "розетка", ball-and-socket)
+' Зовнішній вхід
 WebClient --( IGatewayApi
+IGatewayApi -- ApiGateway
 
+' Маршрутизація з ApiGateway
 ApiGateway --( IIdentityApi
 ApiGateway --( IContestApi
 ApiGateway --( ISubmissionApi
 ApiGateway --( IFairnessApi
 
-ContestService --( IIdentityApi
+' Надані інтерфейси доменних сервісів (Provided)
+IIdentityApi -- IdentityService
+IContestApi -- ContestService
+IScoreboardApi -- ContestService
+ISubmissionApi -- SubmissionService
+IFairnessApi -- FairnessService
 
+' Міжсервісні залежності (Required)
+ContestService --( IIdentityApi
 SubmissionService --( IContestApi
 SubmissionService --( IScoreboardApi
-
-JudgeOrchestrator --( IContestApi
-JudgeOrchestrator --( ISubmissionApi
-JudgeOrchestrator --( ISandboxApi
-
 FairnessService --( ISubmissionApi
 FairnessService --( IScoreboardApi
-FairnessService --( IPlagiarismApi
 
-' Залежності від черги повідомлень та сховища даних
+' Черга та оркестратор перевірки
 SubmissionService ..> JudgeQueue : <<publish>>
-JudgeOrchestrator ..> JudgeQueue : <<consume>>
+JudgeQueue <.. JudgeOrchestrator : <<consume>>
+JudgeOrchestrator --( IContestApi
+JudgeOrchestrator --( ISubmissionApi
 
+' База даних
 IdentityService --> MainDB : SQL
 ContestService --> MainDB : SQL
 SubmissionService --> MainDB : SQL
 FairnessService --> MainDB : SQL
+
+' Зовнішні системи
+JudgeOrchestrator --( ISandboxApi
+ISandboxApi -- SandboxRunner
+
+FairnessService --( IPlagiarismApi
+IPlagiarismApi -- PlagiarismEngine
 @enduml

@@ -1,0 +1,65 @@
+@startuml
+hide empty description
+
+[*] --> Queued
+
+state Queued
+Queued : entry / enqueueToJudgeQueue()
+Queued : exit / dequeueFromJudgeQueue()
+
+Queued --> Evaluating : startEvaluation()
+
+state Evaluating {
+  [*] --> Compiling
+
+  state Compiling
+  Compiling : entry / allocateSandboxContainer()
+  Compiling : exit / saveCompilerLog()
+
+  state RunningTests
+  RunningTests : entry / startTestTimer()
+  RunningTests : exit / stopTestTimer()
+  RunningTests : reportResourceUsage(timeMs, memMb) / recordPeakMetrics()
+
+  state CheckingOutput
+
+  Compiling --> RunningTests : compilationSucceeded()
+  RunningTests --> CheckingOutput : testExecuted() [withinLimits]
+  CheckingOutput --> RunningTests : checkPassed() [hasMoreTests]
+}
+
+state Suspended
+Suspended : entry / saveEvaluationCheckpoint()
+
+Evaluating --> Suspended : suspendEvaluation() [sandboxUnavailable]
+Suspended --> Evaluating[H] : resumeEvaluation() [workerAvailable]
+
+Compiling --> Rejected : applyVerdict(Rejected) [compilationError]
+RunningTests --> Rejected : applyVerdict(Rejected) [limitOrRuntimeError]
+CheckingOutput --> Accepted : applyVerdict(Accepted) [!hasMoreTests && outputValid]
+CheckingOutput --> Rejected : applyVerdict(Rejected) [!outputValid]
+
+state Accepted
+Accepted : entry / updateScoreboard()
+
+state Rejected
+Rejected : entry / notifyParticipant()
+
+state Rejudging
+Rejudging : entry / clearPreviousTestResults()
+
+state Disqualified
+Disqualified : entry / excludeFromScoreboard()
+
+Accepted --> Rejudging : markForRejudge() [testsChanged || appealApproved]
+Rejected --> Rejudging : markForRejudge() [testsChanged || appealApproved]
+Rejudging --> Evaluating : startEvaluation()
+
+Accepted --> Disqualified : disqualify(reason) [violationConfirmed]
+Rejected --> Disqualified : disqualify(reason) [violationConfirmed]
+Disqualified --> Rejudging : markForRejudge() [moderatorAppealApproved]
+
+Accepted --> [*] : archive() [contestFinished]
+Rejected --> [*] : archive() [contestFinished]
+Disqualified --> [*] : archive() [contestFinished]
+@enduml
