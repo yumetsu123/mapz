@@ -1,0 +1,82 @@
+@startuml
+skinparam linetype polyline
+skinparam nodesep 50
+skinparam ranksep 60
+
+object "contest1 : Contest" as contest1 {
+  id = "cnt-2026-fall"
+  title = "CodeArena Autumn Cup 2026"
+  startTime = "2026-10-15T10:00:00Z"
+  endTime = "2026-10-15T15:00:00Z"
+  freezeTime = "2026-10-15T14:00:00Z"
+  scoringFormat = ICPC
+  participationType = Individual
+  allowedLanguages = ["cpp20", "python3", "java21"]
+  maxSubmissionSizeKb = 64
+  status = Running
+}
+
+object "problemA : Problem" as problemA {
+  id = "prb-101"
+  code = "A"
+  title = "Найкоротший маршрут у мережі"
+  statement = "Знайти мінімальну вагу шляху від вершини 1 до N."
+  timeLimitMs = 1000
+  memoryLimitMb = 256
+  checkerType = TokenMatch
+  referenceSolution = "ref_dijkstra.cpp"
+}
+
+object "tc1 : TestCase" as tc1 {
+  id = "tc-101-1"
+  orderIndex = 1
+  inputData = "4 4; 1 2 3; 2 4 5; 1 3 1; 3 4 2"
+  expectedOutput = "3"
+  isSample = true
+}
+
+object "tc2 : TestCase" as tc2 {
+  id = "tc-101-2"
+  orderIndex = 2
+  inputData = "100000 200000; ..."
+  expectedOutput = "482910"
+  isSample = false
+}
+
+object "sub402 : Submission" as sub402 {
+  id = "sub-402"
+  sourceCode = "#include <iostream> // O(V^2) solution"
+  language = "cpp20"
+  submittedAt = "2026-10-15T11:24:10Z"
+  status = Rejected
+  executionTimeMs = 1002
+  memoryUsedMb = 48
+  compilerLog = ""
+}
+
+object "run1 : TestRunResult" as run1 {
+  id = "run-402-1"
+  passed = true
+  verdictCode = Accepted
+  timeMs = 14
+  memoryMb = 12
+}
+
+object "run2 : TestRunResult" as run2 {
+  id = "run-402-2"
+  passed = false
+  verdictCode = TimeLimitExceeded
+  timeMs = 1002
+  memoryMb = 48
+}
+
+contest1 -- problemA : містить
+problemA -- tc1 : складається з
+problemA -- tc2 : складається з
+contest1 -- sub402 : належить
+problemA -- sub402 : стосується
+sub402 -- run1 : складається з
+sub402 -- run2 : складається з
+run1 -- tc1 : виконується на
+run2 -- tc2 : виконується на
+@enduml

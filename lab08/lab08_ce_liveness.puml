@@ -1,0 +1,31 @@
+@startuml
+title check LivenessWithFairness — траса-контрприклад (ласо)
+skinparam defaultFontName "DejaVu Sans"
+hide empty description
+skinparam state {
+  BackgroundColor #F5F9FF
+  BorderColor #2F6DB5
+}
+
+state "Стан 0" as S0 : Contest0.cStatus = Running (maxSize = 64)
+Submission0.sStatus = none (codeSize = 12)
+savedSubstate = none
+state "Стан 1" as S1 : Submission0.sStatus = Queued
+Submission0.sContest = Contest0
+state "Стан 2 (початок циклу)" as S2 #FFF4D6 : Submission0.sStatus = Compiling
+savedSubstate = none
+state "Стан 3" as S3 #FFF4D6 : Submission0.sStatus = Suspended
+savedSubstate = Compiling
+
+[*] --> S0
+S0 --> S1 : submitSolution[Submission0, Contest0]
+S1 --> S2 : startEvaluation[Submission0]
+S2 --> S3 : suspendEvaluation[Submission0]
+S3 -[#C0392B,bold]-> S2 : <color:#C0392B>**resumeEvaluation[Submission0]** — повтор без кінця</color>
+
+note bottom of S3
+  Усі припущення справедливості С1–С6 виконуються:
+  воркер бере задачу, компіляція не зависає, пісочниця відновлюється,
+  але Submission0 ніколи не досягає finalVerdicts (Accepted/Rejected/Disqualified).
+end note
+@enduml

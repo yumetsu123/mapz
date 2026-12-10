@@ -1,0 +1,97 @@
+-- Лабораторна робота №7. Специфікація VDM-SL фрагмента платформи CodeArena:
+-- перевірка розв'язків, призупинення з історією (Evaluating[H]) та апеляції.
+
+values
+  MAX_CODE_SIZE_KB : nat = 64
+
+types
+  IdSubmission = token;
+  IdContest    = token;
+  IdAppeal     = token;
+
+  SubmissionStatus = <Queued> | <Compiling> | <RunningTests> | <CheckingOutput>
+                   | <Suspended> | <Accepted> | <Rejected> | <Rejudging> | <Disqualified>;
+
+  ContestStatus = <Draft> | <Scheduled> | <Running> | <Frozen> | <Finished>;
+
+  AppealStatus = <AppealOpen> | <AppealApproved> | <AppealRejected>;
+
+  EvaluatingSubstate = <Compiling> | <RunningTests> | <CheckingOutput>;
+
+  CodeSizeKb = nat
+  inv sz == 1 <= sz and sz <= MAX_CODE_SIZE_KB
+
+values
+  EVALUATING : set of SubmissionStatus = {<Compiling>, <RunningTests>, <CheckingOutput>};
+  ACCEPTING_CONTESTS : set of ContestStatus = {<Running>, <Frozen>};
+  STARTED_CONTESTS : set of ContestStatus = {<Running>, <Frozen>, <Finished>};
+  APPEALABLE_VERDICTS : set of SubmissionStatus = {<Rejected>, <Disqualified>}
+
+state JudgeSystem of
+  contestStatus  : map IdContest to ContestStatus
+  contestMaxSize : map IdContest to CodeSizeKb
+  subStatus      : map IdSubmission to SubmissionStatus
+  subContest     : map IdSubmission to IdContest
+  subCodeSize    : map IdSubmission to CodeSizeKb
+  appealOf       : inmap IdAppeal to IdSubmission
+  appealStatus   : map IdAppeal to AppealStatus
+  savedSubstate  : map IdSubmission to EvaluatingSubstate
+inv mk_JudgeSystem(cs, cm, ss, sc, sz, ao, ast, sv) ==
+  dom cm = dom cs
+  and dom sz = dom ss
+  and dom sc subset dom ss
+  and rng sc subset {c | c in set dom cs & cs(c) in set STARTED_CONTESTS}
+  and dom ast = dom ao
+  and rng ao subset dom ss
+  and (forall a in set dom ao & (ast(a) = <AppealOpen> => ss(ao(a)) in set APPEALABLE_VERDICTS))
+  and dom sv = {s | s in set dom ss & ss(s) = <Suspended>}
+init s == s = mk_JudgeSystem({|->}, {|->}, {|->}, {|->}, {|->}, {|->}, {|->}, {|->})
+end
+
+functions
+  -- явна функція: множина прийнятих розв'язків контесту (відповідає Z-запиту ContestAcceptedSubmissions)
+  acceptedInContest : IdContest * map IdSubmission to IdContest * map IdSubmission to SubmissionStatus -> set of IdSubmission
+  acceptedInContest(c, sc, ss) ==
+    {s | s in set dom sc & sc(s) = c and ss(s) = <Accepted>}
+  pre dom sc subset dom ss;
+
+  -- неявна функція: вибір зарахованого розв'язку найбільшого обсягу для пріоритетного AST-аналізу плагіату (UC18)
+  largestSubmission(subs : set of IdSubmission, sizes : map IdSubmission to CodeSizeKb) s : IdSubmission
+  pre subs <> {} and subs subset dom sizes
+  post s in set subs and forall x in set subs & sizes(x) <= sizes(s)
+
+operations
+  SubmitSolution : IdSubmission * IdContest * CodeSizeKb ==> ()
+  SubmitSolution(s, c, size) ==
+    atomic (subStatus := subStatus munion {s |-> <Queued>};
+            subContest := subContest munion {s |-> c};
+            subCodeSize := subCodeSize munion {s |-> size})
+  pre s not in set dom subStatus
+      and c in set dom contestStatus
+      and contestStatus(c) in set ACCEPTING_CONTESTS
+      and size <= contestMaxSize(c)
+  post subStatus = subStatus~ munion {s |-> <Queued>}
+       and subContest = subContest~ munion {s |-> c}
+       and subCodeSize = subCodeSize~ munion {s |-> size};
+
+  SuspendEvaluation : IdSubmission ==> EvaluatingSubstate
+  SuspendEvaluation(s) ==
+    let prev = subStatus(s) in
+     (atomic (savedSubstate := savedSubstate munion {s |-> prev};
+              subStatus := subStatus ++ {s |-> <Suspended>});
+      return prev)
+  pre s in set dom subStatus and subStatus(s) in set EVALUATING
+  post RESULT = subStatus~(s)
+       and savedSubstate = savedSubstate~ munion {s |-> RESULT}
+       and subStatus = subStatus~ ++ {s |-> <Suspended>};
+
+  ResumeEvaluation : IdSubmission ==> EvaluatingSubstate
+  ResumeEvaluation(s) ==
+    let prev = savedSubstate(s) in
+     (atomic (subStatus := subStatus ++ {s |-> prev};
+              savedSubstate := {s} <-: savedSubstate);
+      return prev)
+  pre s in set dom savedSubstate
+  post RESULT = savedSubstate~(s)
+       and subStatus = subStatus~ ++ {s |-> RESULT}
+       and savedSubstate = {s} <-: savedSubstate~

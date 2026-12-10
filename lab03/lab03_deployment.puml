@@ -1,0 +1,52 @@
+@startuml
+skinparam linetype polyline
+skinparam nodesep 55
+skinparam ranksep 70
+
+node "ClientDevice\n(Браузер користувача)" as ClientDevice <<device>> {
+  artifact "codearena-spa.js" as SpaArt
+}
+
+node "EdgeServer\n(Nginx Reverse Proxy)" as EdgeServer <<executionEnvironment>> {
+  artifact "nginx-proxy.conf" as NginxArt
+  artifact "api-gateway.image" as GatewayArt
+}
+
+node "AppCluster\n(Docker Host — Backend)" as AppCluster <<device>> {
+  node "core-api-container" as CoreApiNode <<container>> {
+    artifact "identity-service.js" as IdentityArt
+    artifact "contest-service.js" as ContestArt
+    artifact "submission-service.js" as SubmissionArt
+    artifact "fairness-service.js" as FairnessArt
+  }
+
+  node "judge-worker-container" as WorkerNode <<container>> {
+    artifact "judge-orchestrator.js" as JudgeArt
+  }
+
+  node "broker-container" as BrokerNode <<container>> {
+    artifact "redis-queue.image" as QueueArt
+  }
+}
+
+node "DatabaseServer\n(PostgreSQL 16)" as DbServer <<device>> {
+  artifact "codearena-db.pgdata" as DbArt
+}
+
+node "SandboxCluster\n(Isolated Docker / nsjail Pool)" as SandboxCluster <<external>> {
+  artifact "sandbox-runner.image" as SandboxArt
+}
+
+node "PlagiarismServer\n(Зовнішній сервіс антиплагіату)" as PlagiarismServer <<external>> {
+  artifact "plagiarism-engine-api.image" as PlagiarismArt
+}
+
+ClientDevice -- EdgeServer : HTTPS (TLS 1.3)
+EdgeServer -- CoreApiNode : HTTP/2 (REST/JSON)
+CoreApiNode -- BrokerNode : TCP (Redis / BullMQ)
+BrokerNode -- WorkerNode : TCP (Redis / BullMQ)
+WorkerNode -- CoreApiNode : HTTP/2 (Internal REST)
+CoreApiNode -- DbServer : TCP/IP (PostgreSQL SSL)
+WorkerNode -- SandboxCluster : gRPC / mTLS
+CoreApiNode -- PlagiarismServer : HTTPS (REST API)
+@enduml

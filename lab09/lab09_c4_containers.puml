@@ -1,0 +1,45 @@
+@startuml
+!include <C4/C4_Container>
+title Діаграма контейнерів (C4, рівень 2): модульний моноліт Core API та асинхронний воркер CodeArena
+LAYOUT_TOP_DOWN()
+HIDE_STEREOTYPE()
+
+Person(guest, "Guest / User", "Перегляд архіву й реєстрація")
+Person(participant, "Participant", "Подача розв'язків, апеляції, уточнення")
+Person(setter, "ProblemSetter", "Підготовка контестів, тестів і Rejudge")
+Person(moderator, "Moderator", "Антиплагіат, аудит і дискваліфікація")
+
+Boundary(codearena, "CodeArena", "програмна система") {
+  Container(webClient, "WebClient", "React, TypeScript, SPA", "Інтерфейс учасника, кабінет жюрі та панель модерації; роздається через Nginx")
+  Container(coreApi, "Core API", "Node.js 22, Express, TypeScript (модульний моноліт)", "Модулі Identity, Contest, Submission, Fairness, SharedKernel; JWT, rate limit, REST API та SSE-сповіщення")
+  Container(judgeQueue, "JudgeQueue", "Redis 7, BullMQ", "Асинхронна черга завдань перевірки, Rejudge та кеш публічної таблиці результатів")
+  Container(judgeWorker, "JudgeWorker", "Node.js 22, TypeScript (JudgeOrchestrator)", "Забирає завдання з черги, оркеструє прогін тестів, паузи Suspended та передачу результатів")
+  ContainerDb(mainDb, "MainDatabase", "PostgreSQL 16", "Окремі логічні схеми для модулів: користувачі, контести, тести, розв'язки, апеляції та аудит-лог")
+}
+
+System_Ext(sandbox, "SandboxRunner", "Ізольований кластер Docker/nsjail для компіляції та виконання коду")
+System_Ext(plagiarism, "PlagiarismEngine", "Зовнішній сервіс AST-аналізу схожості коду")
+
+Rel(guest, webClient, "Користується", "HTTPS")
+Rel(participant, webClient, "Користується", "HTTPS")
+Rel(setter, webClient, "Користується", "HTTPS")
+Rel(moderator, webClient, "Користується", "HTTPS")
+
+Rel(webClient, coreApi, "Викликає REST API та підписується на вердикти", "HTTPS / JSON, SSE")
+Rel(coreApi, mainDb, "Читає та записує доменні сутності", "TCP / PostgreSQL SSL")
+Rel(coreApi, judgeQueue, "Ставить завдання перевірки та кешує таблицю", "TCP / Redis")
+Rel(judgeWorker, judgeQueue, "Споживає завдання з черги", "TCP / Redis")
+Rel(judgeWorker, coreApi, "Отримує TestCase/ліміти та фіксує вердикти", "HTTP/2 / Internal REST")
+Rel(judgeWorker, sandbox, "Компілює й запускає код на тестах", "gRPC / mTLS")
+Rel(coreApi, plagiarism, "Ініціює аналіз і передає фідбек модерації", "HTTPS / REST")
+
+skinparam legendFontColor #222222
+skinparam legendBackgroundColor #FAFAFA
+skinparam legendBorderColor #BBBBBB
+legend right
+  |<#08427B>   | особа (користувач) |
+  |<#438DD5>   | контейнер |
+  |<#999999>   | зовнішня система |
+  | - - - | межа програмної системи |
+endlegend
+@enduml

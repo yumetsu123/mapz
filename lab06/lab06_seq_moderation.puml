@@ -1,0 +1,66 @@
+@startuml
+title Сценарій Б: перевірка звіту антиплагіату та дискваліфікація (UC18, UC19)
+skinparam sequenceMessageAlign center
+
+actor "Moderator" as Mod
+participant "FairnessService" as FairSvc
+participant "PlagiarismReport" as Rep
+participant "Submission" as Sub
+participant "ScoreboardEntry" as Score
+participant "<<external>>\nPlagiarismEngine" as Plag
+actor "Participant" as Part
+
+Mod -> FairSvc : inspectPlagiarismReport(reportId, confirmed, reason)
+activate FairSvc
+
+FairSvc -> Rep : exceedsThreshold(similarityThreshold)
+activate Rep
+Rep --> FairSvc : aboveThreshold
+deactivate Rep
+
+alt confirmed == true && aboveThreshold == true
+  FairSvc -> Sub : getStatus()
+  activate Sub
+  Sub --> FairSvc : currentStatus
+  deactivate Sub
+
+  alt currentStatus == Accepted або Rejected
+    FairSvc -> Rep : confirmViolation(reason)
+    activate Rep
+    Rep --> FairSvc : status = Confirmed
+    deactivate Rep
+
+    FairSvc -> Sub : disqualify(reason)
+    activate Sub
+    Sub --> FairSvc : status = Disqualified
+    deactivate Sub
+
+    opt currentStatus == Accepted
+      FairSvc -> Score : excludeSubmission(submissionId)
+      activate Score
+      Score --> FairSvc : scoreboardUpdated
+      deactivate Score
+    end
+
+    ref over FairSvc, Rep, Sub : Зафіксувати AuditLogEntry (Auditable)
+
+    par
+      FairSvc ->> Part : notifyDisqualification(submissionId, reason)
+    else
+      FairSvc ->> Plag : recordModerationFeedback(reportId, Confirmed)
+    end
+
+    FairSvc --> Mod : violationConfirmed(submissionId)
+  else currentStatus == Queued, Evaluating, Suspended, Rejudging або Disqualified
+    FairSvc --> Mod : rejectDisqualification("Недопустимий стан розв'язку")
+  end
+else confirmed == false або aboveThreshold == false
+  FairSvc -> Rep : markCleared(reason)
+  activate Rep
+  Rep --> FairSvc : status = Cleared
+  deactivate Rep
+  FairSvc --> Mod : reportCleared(reportId)
+end
+
+deactivate FairSvc
+@enduml

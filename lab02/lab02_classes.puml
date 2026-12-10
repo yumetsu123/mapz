@@ -1,0 +1,277 @@
+@startuml
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 80
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "Users & Competitors" {
+  class User {
+    # id: String
+    # username: String
+    # email: String
+    # passwordHash: String
+    + authenticate(password: String): boolean
+    + updateProfile(username: String, email: String): void
+    + getOrCreateParticipant(): Participant
+  }
+
+  class ProblemSetter {
+    - organization: String
+    - defaultTimeLimitMs: int
+    - isVerifiedJury: boolean
+    + createContest(title: String, startTime: DateTime, endTime: DateTime): Contest
+    + updateProblemTests(problem: Problem, testCases: List<TestCase>): void
+    + triggerRejudge(problem: Problem): void
+    + answerClarification(clarification: Clarification, answer: String, isPublic: boolean): void
+    + reviewAppeal(appeal: Appeal, approved: boolean, comment: String): AuditLogEntry
+  }
+
+  class Moderator {
+    - similarityThreshold: double
+    - isActiveReviewer: boolean
+    - appointedAt: DateTime
+    + inspectPlagiarismReport(report: PlagiarismReport, confirmed: boolean): void
+    + disqualifySubmission(submission: Submission, reason: String): AuditLogEntry
+    + disqualifyCompetitor(entry: ScoreboardEntry, reason: String): AuditLogEntry
+    + reviewAppeal(appeal: Appeal, approved: boolean, comment: String): AuditLogEntry
+  }
+
+  abstract class Competitor {
+    # id: String
+    # displayName: String
+    # rating: int
+    + getDisplayName(): String
+    + isEligibleForContest(contest: Contest): boolean
+    + registerForContest(contest: Contest): ScoreboardEntry
+  }
+
+  class Participant {
+    - handle: String
+    - solvedCount: int
+    - isBanned: boolean
+    + submitSolution(problem: Problem, sourceCode: String, language: String): Submission
+    + createAppeal(submission: Submission, reason: String): Appeal
+    + askClarification(contest: Contest, question: String, problem: Problem): Clarification
+    + isEligibleForContest(contest: Contest): boolean
+  }
+
+  class Team {
+    - createdAt: DateTime
+    - maxMembers: int
+    - isLocked: boolean
+    + addMember(participant: Participant): boolean
+    + removeMember(participant: Participant): boolean
+    + assignCaptain(participant: Participant): void
+    + isEligibleForContest(contest: Contest): boolean
+  }
+}
+
+package "Contests & Problems" {
+  class Contest {
+    - id: String
+    - title: String
+    - startTime: DateTime
+    - endTime: DateTime
+    - freezeTime: DateTime
+    - scoringFormat: ScoringFormat
+    - participationType: ParticipationType
+    - allowedLanguages: List<String>
+    - maxSubmissionSizeKb: int
+    - status: ContestStatus
+    + addProblem(problem: Problem): void
+    + publish(): boolean
+    + isWithinWindow(timestamp: DateTime): boolean
+    + isLanguageAllowed(language: String): boolean
+    + freezeScoreboard(): void
+    + unfreezeScoreboard(): void
+  }
+
+  class Problem {
+    - id: String
+    - code: String
+    - title: String
+    - statement: String
+    - timeLimitMs: int
+    - memoryLimitMb: int
+    - checkerType: CheckerType
+    - referenceSolution: String
+    + validateLimits(): boolean
+    + addTestCase(testCase: TestCase): void
+    + updateChecker(checkerType: CheckerType): void
+    + verifyReferenceSolution(): boolean
+  }
+
+  class TestCase {
+    - id: String
+    - orderIndex: int
+    - inputData: String
+    - expectedOutput: String
+    - isSample: boolean
+    + validateFormat(): boolean
+    + getWeight(): int
+  }
+
+  class ScoreboardEntry {
+    - id: String
+    - rank: int
+    - solvedCount: int
+    - totalPenalty: int
+    - totalScore: double
+    - isFrozenView: boolean
+    - isDisqualified: boolean
+    + recalculate(submissions: List<Submission>, format: ScoringFormat): void
+    + excludeSubmission(submissionId: String): void
+    + markDisqualified(): void
+    + toPublicRow(): String
+    + getEntityId(): String
+    + getAuditSummary(): String
+    - calculatePenalty(submittedAt: DateTime, contestStart: DateTime): int
+  }
+}
+
+package "Evaluation & Fairness" {
+  interface Auditable {
+    + getEntityId(): String
+    + getAuditSummary(): String
+  }
+
+  class Submission {
+    - id: String
+    - sourceCode: String
+    - language: String
+    - submittedAt: DateTime
+    - status: SubmissionStatus
+    - executionTimeMs: int
+    - memoryUsedMb: int
+    - compilerLog: String
+    + validateConstraints(maxSizeKb: int, allowedLanguages: List<String>): boolean
+    + startEvaluation(): void
+    + applyVerdict(status: SubmissionStatus, timeMs: int, memoryMb: int): void
+    + markForRejudge(): void
+    + disqualify(reason: String): void
+    + getEntityId(): String
+    + getAuditSummary(): String
+  }
+
+  class TestRunResult {
+    - id: String
+    - passed: boolean
+    - verdictCode: VerdictCode
+    - timeMs: int
+    - memoryMb: int
+    + isWithinLimits(timeLimitMs: int, memoryLimitMb: int): boolean
+    + getSummary(): String
+  }
+
+  class Appeal {
+    - id: String
+    - reason: String
+    - status: AppealStatus
+    - resolutionComment: String
+    - createdAt: DateTime
+    + approve(comment: String): void
+    + reject(comment: String): void
+    + requiresRejudge(): boolean
+    + getEntityId(): String
+    + getAuditSummary(): String
+  }
+
+  class Clarification {
+    - id: String
+    - question: String
+    - answer: String
+    - isPublic: boolean
+    - createdAt: DateTime
+    + publishAnswer(answer: String, isPublic: boolean): void
+    + isAnswered(): boolean
+  }
+
+  class PlagiarismReport {
+    - id: String
+    - similarityScore: double
+    - diffSummary: String
+    - status: ReportStatus
+    - generatedAt: DateTime
+    + markCleared(comment: String): void
+    + confirmViolation(comment: String): void
+    + exceedsThreshold(threshold: double): boolean
+    + getEntityId(): String
+    + getAuditSummary(): String
+  }
+
+  class AuditLogEntry {
+    - id: String
+    - action: String
+    - reason: String
+    - createdAt: DateTime
+    + formatEntry(): String
+    + matchesEntity(entityId: String): boolean
+  }
+}
+
+' Перелічення (ContestStatus, ScoringFormat, ParticipationType, CheckerType,
+' SubmissionStatus, VerdictCode, AppealStatus, ReportStatus) використовуються
+' як типи атрибутів; повні набори значень — у glossary.md, розділ 3.
+
+' Узагальнення (Generalization)
+User <|-- ProblemSetter
+User <|-- Moderator
+Competitor <|-- Participant
+Competitor <|-- Team
+
+' Реалізація інтерфейсу (Realization)
+Auditable <|.. ScoreboardEntry
+Auditable <|.. Submission
+Auditable <|.. Appeal
+Auditable <|.. PlagiarismReport
+
+' Агрегація (Aggregation)
+Team "0..*" o-- "1..3" Participant : включає
+Contest "0..*" o-- "0..*" Problem : містить
+
+' Композиція (Composition)
+Problem "1" *-- "0..*" TestCase : складається з
+Submission "1" *-- "0..*" TestRunResult : складається з
+Contest "1" *-- "0..*" ScoreboardEntry : містить рядки
+
+' Асоціації (Association)
+User "1" -- "0..1" Participant : виступає як
+User "1" -- "0..*" AuditLogEntry : ініціює дію
+AuditLogEntry "0..*" --> "1" Auditable : фіксує подію
+
+Contest "1" -- "0..*" Team : зареєстрована на
+Team "0..*" --> "1" Participant : капітан
+
+ProblemSetter "1" -- "0..*" Contest : створює
+ProblemSetter "1" -- "0..*" Problem : розробляє
+Competitor "1" -- "0..*" ScoreboardEntry : представлений у
+
+Participant "1" -- "0..*" Submission : подає
+Team "0..1" -- "0..*" Submission : подано від імені
+Contest "0..1" -- "0..*" Submission : належить
+Problem "1" -- "0..*" Submission : стосується
+TestRunResult "0..*" --> "1" TestCase : виконується на
+
+Participant "1" -- "0..*" Appeal : ініціює
+Submission "1" -- "0..1" Appeal : оскаржується
+ProblemSetter "0..1" -- "0..*" Appeal : розглядає технічні {xor}
+Moderator "0..1" -- "0..*" Appeal : розглядає плагіат {xor}
+
+note right of Appeal
+  {xor} між зв'язками з ProblemSetter
+  та Moderator: апеляцію розглядає
+  або ProblemSetter (технічна),
+  або Moderator (плагіат / дискваліфікація),
+  але не обидва одночасно.
+end note
+
+Participant "1" -- "0..*" Clarification : запитує
+ProblemSetter "0..1" -- "0..*" Clarification : відповідає
+Contest "1" -- "0..*" Clarification : стосується
+Clarification "0..*" --> "0..1" Problem : уточнює задачу
+
+PlagiarismReport "0..*" -- "2" Submission : порівнює
+Moderator "0..1" -- "0..*" PlagiarismReport : перевіряє
+@enduml

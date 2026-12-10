@@ -1,0 +1,330 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  id="CodeArena_Lab10_Definitions"
+  targetNamespace="https://codearena.example/mapz/lab10"
+  exporter="CodeArena BPMN Generator" exporterVersion="1.0">
+  <bpmn:message id="Message_Submission" name="Вихідний код і задача"/>
+  <bpmn:message id="Message_CompileReq" name="Запит на компіляцію"/>
+  <bpmn:message id="Message_CompileRes" name="Результат компіляції"/>
+  <bpmn:message id="Message_Verdict" name="Фінальний вердикт"/>
+  <bpmn:collaboration id="Collaboration_CodeArena">
+    <bpmn:participant id="Participant_User" name="Учасник (Participant)"/>
+    <bpmn:participant id="Participant_Sandbox" name="Пісочниця (SandboxRunner)" processRef="Process_Sandbox"/>
+    <bpmn:participant id="Participant_CodeArena" name="Платформа CodeArena" processRef="Process_CodeArena"/>
+    <bpmn:messageFlow id="m1" name="Вихідний код і задача" sourceRef="Participant_User" targetRef="ca_SE"/>
+    <bpmn:messageFlow id="m2" name="Помилка валідації" sourceRef="ca_T2" targetRef="Participant_User"/>
+    <bpmn:messageFlow id="m3" name="Запит на компіляцію" sourceRef="ca_T5" targetRef="sb_SE"/>
+    <bpmn:messageFlow id="m4" name="Результат компіляції" sourceRef="sb_EE" targetRef="ca_IE1"/>
+    <bpmn:messageFlow id="m5" name="Фінальний вердикт" sourceRef="ca_EE4" targetRef="Participant_User"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_CodeArena" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_CodeArena">
+      <bpmn:lane id="Lane_CoreAPI" name="Core API">
+        <bpmn:flowNodeRef>ca_SE</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_T1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_XOR1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_T2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_EE1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_T3</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_PG1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_T4</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_T10</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_XOR_M1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_XOR6</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_T12</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_T13</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_XOR_M2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_EE4</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_JudgeWorker" name="JudgeWorker">
+        <bpmn:flowNodeRef>ca_T5</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_IE1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_PG2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_XOR2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_T6</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_T7</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_TM</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_T11</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_EE3</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_XOR3</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_XOR4</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_T8</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_EE2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_XOR5</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>ca_T9</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="ca_SE" name="Отримано розв'язок">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="med_ca_SE" messageRef="Message_Submission"/>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="ca_T1" name="Валідувати вікно, мову та ліміт коду">
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="ca_XOR1" name="Валідація успішна?">
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="ca_T2" name="Надіслати помилку валідації">
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="ca_EE1" name="Відхилено при валідації">
+      <bpmn:incoming>f4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="ca_T3" name="Створити Submission [Queued] у черзі">
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="ca_PG1" name="">
+      <bpmn:incoming>f6</bpmn:incoming>
+      <bpmn:outgoing>f7</bpmn:outgoing>
+      <bpmn:outgoing>f8</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="ca_T4" name="Завантажити TestCase та чекер задачі">
+      <bpmn:incoming>f7</bpmn:incoming>
+      <bpmn:outgoing>f10</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ca_T10" name="Зберегти TestRunResult">
+      <bpmn:incoming>f23</bpmn:incoming>
+      <bpmn:outgoing>f24</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="ca_XOR_M1" name="">
+      <bpmn:incoming>f14</bpmn:incoming>
+      <bpmn:incoming>f27</bpmn:incoming>
+      <bpmn:outgoing>f28</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="ca_XOR6" name="Таблиця заморожена?">
+      <bpmn:incoming>f28</bpmn:incoming>
+      <bpmn:outgoing>f29</bpmn:outgoing>
+      <bpmn:outgoing>f30</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="ca_T12" name="Оновити публічний ScoreboardEntry">
+      <bpmn:incoming>f29</bpmn:incoming>
+      <bpmn:outgoing>f31</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ca_T13" name="Оновити закритий ScoreboardEntry жюрі">
+      <bpmn:incoming>f30</bpmn:incoming>
+      <bpmn:outgoing>f32</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="ca_XOR_M2" name="">
+      <bpmn:incoming>f31</bpmn:incoming>
+      <bpmn:incoming>f32</bpmn:incoming>
+      <bpmn:outgoing>f33</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="ca_EE4" name="Перевірку завершено">
+      <bpmn:incoming>f33</bpmn:incoming>
+      <bpmn:messageEventDefinition id="med_ca_EE4" messageRef="Message_Verdict"/>
+    </bpmn:endEvent>
+    <bpmn:sendTask id="ca_T5" name="Надіслати код на компіляцію">
+      <bpmn:incoming>f8</bpmn:incoming>
+      <bpmn:outgoing>f9</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:intermediateCatchEvent id="ca_IE1" name="Результат компіляції">
+      <bpmn:incoming>f9</bpmn:incoming>
+      <bpmn:outgoing>f11</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="med_ca_IE1" messageRef="Message_CompileRes"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:parallelGateway id="ca_PG2" name="">
+      <bpmn:incoming>f10</bpmn:incoming>
+      <bpmn:incoming>f11</bpmn:incoming>
+      <bpmn:outgoing>f12</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:exclusiveGateway id="ca_XOR2" name="Компіляція успішна?">
+      <bpmn:incoming>f12</bpmn:incoming>
+      <bpmn:outgoing>f13</bpmn:outgoing>
+      <bpmn:outgoing>f15</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="ca_T6" name="Зберегти compilerLog і вердикт Rejected">
+      <bpmn:incoming>f13</bpmn:incoming>
+      <bpmn:outgoing>f14</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="ca_T7" name="Виконати TestCase і чекер у пісочниці">
+      <bpmn:incoming>f15</bpmn:incoming>
+      <bpmn:incoming>f22</bpmn:incoming>
+      <bpmn:incoming>f25</bpmn:incoming>
+      <bpmn:outgoing>f18</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="ca_TM" name="15 с" attachedToRef="ca_T7" cancelActivity="false">
+      <bpmn:outgoing>f16</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="ted_ca_TM"><bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT15S</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="ca_T11" name="Зафіксувати попередження SLA">
+      <bpmn:incoming>f16</bpmn:incoming>
+      <bpmn:outgoing>f17</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="ca_EE3" name="SLA-сповіщення надіслано">
+      <bpmn:incoming>f17</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="ca_XOR3" name="Пісочниця доступна?">
+      <bpmn:incoming>f18</bpmn:incoming>
+      <bpmn:outgoing>f19</bpmn:outgoing>
+      <bpmn:outgoing>f23</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="ca_XOR4" name="Ліміт пауз вичерпано?">
+      <bpmn:incoming>f19</bpmn:incoming>
+      <bpmn:outgoing>f20</bpmn:outgoing>
+      <bpmn:outgoing>f22</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="ca_T8" name="Ескалювати збій адміністратору">
+      <bpmn:incoming>f20</bpmn:incoming>
+      <bpmn:outgoing>f21</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="ca_EE2" name="Ескальовано адміністратору">
+      <bpmn:incoming>f21</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="ca_XOR5" name="Є ще тести і пройдено?">
+      <bpmn:incoming>f24</bpmn:incoming>
+      <bpmn:outgoing>f25</bpmn:outgoing>
+      <bpmn:outgoing>f26</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="ca_T9" name="Зафіксувати вердикт (Accepted / Rejected)">
+      <bpmn:incoming>f26</bpmn:incoming>
+      <bpmn:outgoing>f27</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f1" sourceRef="ca_SE" targetRef="ca_T1"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="ca_T1" targetRef="ca_XOR1"/>
+    <bpmn:sequenceFlow id="f3" name="ні" sourceRef="ca_XOR1" targetRef="ca_T2"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="ca_T2" targetRef="ca_EE1"/>
+    <bpmn:sequenceFlow id="f5" name="так" sourceRef="ca_XOR1" targetRef="ca_T3"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="ca_T3" targetRef="ca_PG1"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="ca_PG1" targetRef="ca_T4"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="ca_PG1" targetRef="ca_T5"/>
+    <bpmn:sequenceFlow id="f9" sourceRef="ca_T5" targetRef="ca_IE1"/>
+    <bpmn:sequenceFlow id="f10" sourceRef="ca_T4" targetRef="ca_PG2"/>
+    <bpmn:sequenceFlow id="f11" sourceRef="ca_IE1" targetRef="ca_PG2"/>
+    <bpmn:sequenceFlow id="f12" sourceRef="ca_PG2" targetRef="ca_XOR2"/>
+    <bpmn:sequenceFlow id="f13" name="ні" sourceRef="ca_XOR2" targetRef="ca_T6"/>
+    <bpmn:sequenceFlow id="f14" sourceRef="ca_T6" targetRef="ca_XOR_M1"/>
+    <bpmn:sequenceFlow id="f15" name="так" sourceRef="ca_XOR2" targetRef="ca_T7"/>
+    <bpmn:sequenceFlow id="f16" sourceRef="ca_TM" targetRef="ca_T11"/>
+    <bpmn:sequenceFlow id="f17" sourceRef="ca_T11" targetRef="ca_EE3"/>
+    <bpmn:sequenceFlow id="f18" sourceRef="ca_T7" targetRef="ca_XOR3"/>
+    <bpmn:sequenceFlow id="f19" name="ні" sourceRef="ca_XOR3" targetRef="ca_XOR4"/>
+    <bpmn:sequenceFlow id="f20" name="так" sourceRef="ca_XOR4" targetRef="ca_T8"/>
+    <bpmn:sequenceFlow id="f21" sourceRef="ca_T8" targetRef="ca_EE2"/>
+    <bpmn:sequenceFlow id="f22" name="ні" sourceRef="ca_XOR4" targetRef="ca_T7"/>
+    <bpmn:sequenceFlow id="f23" name="так" sourceRef="ca_XOR3" targetRef="ca_T10"/>
+    <bpmn:sequenceFlow id="f24" sourceRef="ca_T10" targetRef="ca_XOR5"/>
+    <bpmn:sequenceFlow id="f25" name="так" sourceRef="ca_XOR5" targetRef="ca_T7"/>
+    <bpmn:sequenceFlow id="f26" name="ні" sourceRef="ca_XOR5" targetRef="ca_T9"/>
+    <bpmn:sequenceFlow id="f27" sourceRef="ca_T9" targetRef="ca_XOR_M1"/>
+    <bpmn:sequenceFlow id="f28" sourceRef="ca_XOR_M1" targetRef="ca_XOR6"/>
+    <bpmn:sequenceFlow id="f29" name="ні" sourceRef="ca_XOR6" targetRef="ca_T12"/>
+    <bpmn:sequenceFlow id="f30" name="так" sourceRef="ca_XOR6" targetRef="ca_T13"/>
+    <bpmn:sequenceFlow id="f31" sourceRef="ca_T12" targetRef="ca_XOR_M2"/>
+    <bpmn:sequenceFlow id="f32" sourceRef="ca_T13" targetRef="ca_XOR_M2"/>
+    <bpmn:sequenceFlow id="f33" sourceRef="ca_XOR_M2" targetRef="ca_EE4"/>
+  </bpmn:process>
+  <bpmn:process id="Process_Sandbox" isExecutable="false">
+    <bpmn:startEvent id="sb_SE" name="Запит на компіляцію">
+      <bpmn:outgoing>fs1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="med_sb_SE" messageRef="Message_CompileReq"/>
+    </bpmn:startEvent>
+    <bpmn:task id="sb_T1" name="Скомпілювати код у контейнері">
+      <bpmn:incoming>fs1</bpmn:incoming>
+      <bpmn:outgoing>fs2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="sb_T2" name="Підготувати бінарний артефакт і лог">
+      <bpmn:incoming>fs2</bpmn:incoming>
+      <bpmn:outgoing>fs3</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="sb_EE" name="Результат компіляції">
+      <bpmn:incoming>fs3</bpmn:incoming>
+      <bpmn:messageEventDefinition id="med_sb_EE" messageRef="Message_CompileRes"/>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="fs1" sourceRef="sb_SE" targetRef="sb_T1"/>
+    <bpmn:sequenceFlow id="fs2" sourceRef="sb_T1" targetRef="sb_T2"/>
+    <bpmn:sequenceFlow id="fs3" sourceRef="sb_T2" targetRef="sb_EE"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_CodeArena">
+    <bpmndi:BPMNPlane id="BPMNPlane_CodeArena" bpmnElement="Collaboration_CodeArena">
+      <bpmndi:BPMNShape id="Participant_User_di" bpmnElement="Participant_User" isHorizontal="true"><dc:Bounds x="20" y="20" width="2220" height="60"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_Sandbox_di" bpmnElement="Participant_Sandbox" isHorizontal="true"><dc:Bounds x="20" y="110" width="2220" height="170"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_CodeArena_di" bpmnElement="Participant_CodeArena" isHorizontal="true"><dc:Bounds x="20" y="310" width="2220" height="630"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_CoreAPI_di" bpmnElement="Lane_CoreAPI" isHorizontal="true"><dc:Bounds x="50" y="310" width="2190" height="315"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_JudgeWorker_di" bpmnElement="Lane_JudgeWorker" isHorizontal="true"><dc:Bounds x="50" y="625" width="2190" height="315"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_SE_di" bpmnElement="ca_SE"><dc:Bounds x="97.0" y="427.0" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_T1_di" bpmnElement="ca_T1"><dc:Bounds x="172.0" y="410.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_XOR1_di" bpmnElement="ca_XOR1" isMarkerVisible="true"><dc:Bounds x="340.0" y="420.0" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_T2_di" bpmnElement="ca_T2"><dc:Bounds x="297.0" y="520.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_EE1_di" bpmnElement="ca_EE1"><dc:Bounds x="472.0" y="537.0" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_T3_di" bpmnElement="ca_T3"><dc:Bounds x="432.0" y="410.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_PG1_di" bpmnElement="ca_PG1"><dc:Bounds x="595.0" y="420.0" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_T4_di" bpmnElement="ca_T4"><dc:Bounds x="792.0" y="410.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_T10_di" bpmnElement="ca_T10"><dc:Bounds x="1517.0" y="410.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_XOR_M1_di" bpmnElement="ca_XOR_M1" isMarkerVisible="true"><dc:Bounds x="1730.0" y="420.0" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_XOR6_di" bpmnElement="ca_XOR6" isMarkerVisible="true"><dc:Bounds x="1825.0" y="420.0" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_T12_di" bpmnElement="ca_T12"><dc:Bounds x="1927.0" y="350.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_T13_di" bpmnElement="ca_T13"><dc:Bounds x="1927.0" y="490.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_XOR_M2_di" bpmnElement="ca_XOR_M2" isMarkerVisible="true"><dc:Bounds x="2090.0" y="420.0" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_EE4_di" bpmnElement="ca_EE4"><dc:Bounds x="2177.0" y="427.0" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_T5_di" bpmnElement="ca_T5"><dc:Bounds x="647.0" y="670.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_IE1_di" bpmnElement="ca_IE1"><dc:Bounds x="987.0" y="687.0" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_PG2_di" bpmnElement="ca_PG2"><dc:Bounds x="1075.0" y="680.0" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_XOR2_di" bpmnElement="ca_XOR2" isMarkerVisible="true"><dc:Bounds x="1170.0" y="680.0" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_T6_di" bpmnElement="ca_T6"><dc:Bounds x="1127.0" y="830.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_T7_di" bpmnElement="ca_T7"><dc:Bounds x="1297.0" y="670.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_TM_di" bpmnElement="ca_TM"><dc:Bounds x="1317.0" y="722.0" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_T11_di" bpmnElement="ca_T11"><dc:Bounds x="1297.0" y="830.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_EE3_di" bpmnElement="ca_EE3"><dc:Bounds x="1467.0" y="847.0" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_XOR3_di" bpmnElement="ca_XOR3" isMarkerVisible="true"><dc:Bounds x="1500.0" y="680.0" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_XOR4_di" bpmnElement="ca_XOR4" isMarkerVisible="true"><dc:Bounds x="1590.0" y="830.0" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_T8_di" bpmnElement="ca_T8"><dc:Bounds x="1687.0" y="820.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_EE2_di" bpmnElement="ca_EE2"><dc:Bounds x="1867.0" y="837.0" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_XOR5_di" bpmnElement="ca_XOR5" isMarkerVisible="true"><dc:Bounds x="1640.0" y="680.0" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ca_T9_di" bpmnElement="ca_T9"><dc:Bounds x="1747.0" y="670.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sb_SE_di" bpmnElement="sb_SE"><dc:Bounds x="697.0" y="177.0" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sb_T1_di" bpmnElement="sb_T1"><dc:Bounds x="777.0" y="160.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sb_T2_di" bpmnElement="sb_T2"><dc:Bounds x="937.0" y="160.0" width="136" height="70"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sb_EE_di" bpmnElement="sb_EE"><dc:Bounds x="1117.0" y="177.0" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="133.0" y="445.0"/><di:waypoint x="172.0" y="445.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="308.0" y="445.0"/><di:waypoint x="340.0" y="445.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="365.0" y="470.0"/><di:waypoint x="365.0" y="520.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="433.0" y="555.0"/><di:waypoint x="472.0" y="555.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="390.0" y="445.0"/><di:waypoint x="432.0" y="445.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="568.0" y="445.0"/><di:waypoint x="595.0" y="445.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="645.0" y="445.0"/><di:waypoint x="792.0" y="445.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8"><di:waypoint x="620.0" y="470.0"/><di:waypoint x="620.0" y="705.0"/><di:waypoint x="647.0" y="705.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9"><di:waypoint x="783.0" y="705.0"/><di:waypoint x="987.0" y="705.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10"><di:waypoint x="928.0" y="445.0"/><di:waypoint x="1100.0" y="445.0"/><di:waypoint x="1100.0" y="680.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f11_di" bpmnElement="f11"><di:waypoint x="1023.0" y="705.0"/><di:waypoint x="1075.0" y="705.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f12_di" bpmnElement="f12"><di:waypoint x="1125.0" y="705.0"/><di:waypoint x="1170.0" y="705.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f13_di" bpmnElement="f13"><di:waypoint x="1195.0" y="730.0"/><di:waypoint x="1195.0" y="830.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f14_di" bpmnElement="f14"><di:waypoint x="1195.0" y="900.0"/><di:waypoint x="1195.0" y="922.0"/><di:waypoint x="1955.0" y="922.0"/><di:waypoint x="1955.0" y="600.0"/><di:waypoint x="1755.0" y="600.0"/><di:waypoint x="1755.0" y="470.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f15_di" bpmnElement="f15"><di:waypoint x="1220.0" y="705.0"/><di:waypoint x="1297.0" y="705.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f16_di" bpmnElement="f16"><di:waypoint x="1335.0" y="758.0"/><di:waypoint x="1335.0" y="800.0"/><di:waypoint x="1365.0" y="800.0"/><di:waypoint x="1365.0" y="830.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f17_di" bpmnElement="f17"><di:waypoint x="1433.0" y="865.0"/><di:waypoint x="1467.0" y="865.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f18_di" bpmnElement="f18"><di:waypoint x="1433.0" y="705.0"/><di:waypoint x="1500.0" y="705.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f19_di" bpmnElement="f19"><di:waypoint x="1525.0" y="730.0"/><di:waypoint x="1525.0" y="855.0"/><di:waypoint x="1590.0" y="855.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f20_di" bpmnElement="f20"><di:waypoint x="1640.0" y="855.0"/><di:waypoint x="1687.0" y="855.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f21_di" bpmnElement="f21"><di:waypoint x="1823.0" y="855.0"/><di:waypoint x="1867.0" y="855.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f22_di" bpmnElement="f22"><di:waypoint x="1615.0" y="830.0"/><di:waypoint x="1615.0" y="795.0"/><di:waypoint x="1440.0" y="795.0"/><di:waypoint x="1440.0" y="650.0"/><di:waypoint x="1365.0" y="650.0"/><di:waypoint x="1365.0" y="670.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f23_di" bpmnElement="f23"><di:waypoint x="1525.0" y="680.0"/><di:waypoint x="1525.0" y="575.0"/><di:waypoint x="1585.0" y="575.0"/><di:waypoint x="1585.0" y="480.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f24_di" bpmnElement="f24"><di:waypoint x="1653.0" y="445.0"/><di:waypoint x="1665.0" y="445.0"/><di:waypoint x="1665.0" y="680.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f25_di" bpmnElement="f25"><di:waypoint x="1665.0" y="730.0"/><di:waypoint x="1665.0" y="775.0"/><di:waypoint x="1465.0" y="775.0"/><di:waypoint x="1465.0" y="640.0"/><di:waypoint x="1395.0" y="640.0"/><di:waypoint x="1395.0" y="670.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f26_di" bpmnElement="f26"><di:waypoint x="1690.0" y="705.0"/><di:waypoint x="1747.0" y="705.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f27_di" bpmnElement="f27"><di:waypoint x="1815.0" y="670.0"/><di:waypoint x="1815.0" y="550.0"/><di:waypoint x="1755.0" y="550.0"/><di:waypoint x="1755.0" y="470.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f28_di" bpmnElement="f28"><di:waypoint x="1780.0" y="445.0"/><di:waypoint x="1825.0" y="445.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f29_di" bpmnElement="f29"><di:waypoint x="1850.0" y="420.0"/><di:waypoint x="1850.0" y="385.0"/><di:waypoint x="1927.0" y="385.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f30_di" bpmnElement="f30"><di:waypoint x="1850.0" y="470.0"/><di:waypoint x="1850.0" y="525.0"/><di:waypoint x="1927.0" y="525.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f31_di" bpmnElement="f31"><di:waypoint x="2063.0" y="385.0"/><di:waypoint x="2115.0" y="385.0"/><di:waypoint x="2115.0" y="420.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f32_di" bpmnElement="f32"><di:waypoint x="2063.0" y="525.0"/><di:waypoint x="2115.0" y="525.0"/><di:waypoint x="2115.0" y="470.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f33_di" bpmnElement="f33"><di:waypoint x="2140.0" y="445.0"/><di:waypoint x="2177.0" y="445.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fs1_di" bpmnElement="fs1"><di:waypoint x="733.0" y="195.0"/><di:waypoint x="777.0" y="195.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fs2_di" bpmnElement="fs2"><di:waypoint x="913.0" y="195.0"/><di:waypoint x="937.0" y="195.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fs3_di" bpmnElement="fs3"><di:waypoint x="1073.0" y="195.0"/><di:waypoint x="1117.0" y="195.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="m1_di" bpmnElement="m1"><di:waypoint x="115.0" y="80.0"/><di:waypoint x="115.0" y="427.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="m2_di" bpmnElement="m2"><di:waypoint x="297.0" y="555.0"/><di:waypoint x="280.0" y="555.0"/><di:waypoint x="280.0" y="80.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="m3_di" bpmnElement="m3"><di:waypoint x="715.0" y="670.0"/><di:waypoint x="715.0" y="213.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="m4_di" bpmnElement="m4"><di:waypoint x="1135.0" y="213.0"/><di:waypoint x="1135.0" y="295.0"/><di:waypoint x="1005.0" y="295.0"/><di:waypoint x="1005.0" y="687.0"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="m5_di" bpmnElement="m5"><di:waypoint x="2195.0" y="427.0"/><di:waypoint x="2195.0" y="80.0"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

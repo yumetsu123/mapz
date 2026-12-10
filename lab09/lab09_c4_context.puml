@@ -1,0 +1,32 @@
+@startuml
+!include <C4/C4_Context>
+title Діаграма контексту (C4, рівень 1): платформа змагань з програмування CodeArena
+LAYOUT_TOP_DOWN()
+HIDE_STEREOTYPE()
+
+Person(guest, "Guest / User", "Переглядає публічні контести й таблиці, реєструється на раунди")
+Person(participant, "Participant", "Подає розв'язки, переглядає вердикти, ставить уточнення та подає апеляції")
+Person(setter, "ProblemSetter", "Створює контести, керує задачами й тестами, відповідає на уточнення, запускає Rejudge")
+Person(moderator, "Moderator", "Перевіряє звіти антиплагіату, розглядає апеляції та дискваліфікує порушників")
+
+System(codearena, "CodeArena", "Вебплатформа для проведення алгоритмічних змагань (ICPC/IOI) з таблицею результатів, апеляціями й аудитом")
+
+System_Ext(sandbox, "SandboxRunner", "Ізольований кластер Docker/nsjail для компіляції та прогону коду учасників із лімітами CPU/RAM")
+System_Ext(plagiarism, "PlagiarismEngine", "Зовнішній сервіс токенізації та AST-аналізу схожості вихідного коду")
+
+Rel(guest, codearena, "Переглядає розклад, архів і реєструється", "HTTPS")
+Rel(participant, codearena, "Надсилає розв'язки й відстежує вердикти", "HTTPS / SSE")
+Rel(setter, codearena, "Готує контести, оновлює тести та розглядає технічні апеляції", "HTTPS")
+Rel(moderator, codearena, "Перевіряє підозрілі пари та застосовує дискваліфікації", "HTTPS")
+Rel(codearena, sandbox, "Передає код, тести та ліміти; отримує метрики прогонів", "gRPC / mTLS")
+Rel(codearena, plagiarism, "Надсилає пакети прийнятих розв'язків і отримує звіти", "HTTPS / REST")
+
+skinparam legendFontColor #222222
+skinparam legendBackgroundColor #FAFAFA
+skinparam legendBorderColor #BBBBBB
+legend right
+  |<#08427B>   | особа (користувач) |
+  |<#1168BD>   | програмна система CodeArena |
+  |<#999999>   | зовнішня система |
+endlegend
+@enduml

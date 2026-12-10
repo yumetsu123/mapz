@@ -1,0 +1,76 @@
+@startuml
+|Participant|
+start
+:Обрати задачу, мову та завантажити вихідний код;
+
+|CodeArena|
+:Перевірити вікно контесту, мову та ліміт розміру коду;
+if (Вікно контесту та обмеження валідні?) then (ні)
+  :Надіслати повідомлення про помилку валідації; <<output>>
+  |Participant|
+  :Отримати повідомлення про відхилення; <<input>>
+  stop
+else (так)
+  |CodeArena|
+  :Створити Submission та поставити в чергу JudgeQueue;
+  note right: Submission [Queued]
+endif
+
+:Надіслати запит на компіляцію до пісочниці; <<output>>
+fork
+  |CodeArena|
+  :Завантажити набір TestCase та тип чекера задачі;
+  note right: Contest [Running / Frozen]
+fork again
+  |SandboxRunner|
+  :Отримати запит на компіляцію; <<input>>
+  :Скомпілювати вихідний код у контейнері;
+  note right: Submission [Compiling]
+end fork
+
+|CodeArena|
+if (Компіляція успішна?) then (так)
+  :Передати TestCase, ліміти та чекер до пісочниці; <<output>>
+  |SandboxRunner|
+  :Отримати TestCase, ліміти та чекер; <<input>>
+  repeat
+    |SandboxRunner|
+    :Виконати код на черговому TestCase у межах лімітів;
+    note right: Submission [RunningTests]
+    :Порівняти вивід чекером задачі;
+    note right: Submission [CheckingOutput]
+    :Надіслати метрики прогону тесту; <<output>>
+    |CodeArena|
+    :Отримати метрики прогону тесту; <<input>>
+    :Зберегти результат у TestRunResult;
+    note right: TestRunResult [збережений]
+  repeat while (Є ще тести і поточний тест пройдено?) is (так) not (ні)
+
+  if (Усі тести пройдено?) then (так)
+    :Зафіксувати фінальний вердикт Accepted;
+    note right: Submission [Accepted]
+  else (ні)
+    :Зафіксувати фінальний вердикт Rejected;
+    note right: Submission [Rejected]
+  endif
+else (ні)
+  |CodeArena|
+  :Зберегти compilerLog і зафіксувати вердикт Rejected;
+  note right: Submission [Rejected]
+endif
+
+|CodeArena|
+if (Таблиця контесту не заморожена?) then (так)
+  :Оновити публічний рядок ScoreboardEntry;
+  note right: ScoreboardEntry [оновлений]
+else (ні)
+  :Оновити ScoreboardEntry лише у закритому режимі жюрі;
+  note right: ScoreboardEntry [заморожений]
+endif
+
+:Надіслати сповіщення про фінальний вердикт; <<output>>
+|Participant|
+:Отримати сповіщення про фінальний вердикт; <<input>>
+:Переглянути вердикт і протокол TestRunResult;
+stop
+@enduml

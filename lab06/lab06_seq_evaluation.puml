@@ -1,0 +1,125 @@
+@startuml
+title Сценарій А: подача та асинхронна перевірка розв'язку (UC07, UC08, UC09)
+skinparam sequenceMessageAlign center
+
+actor "Participant" as U
+participant "SubmissionService" as SubSvc
+participant "Submission" as Sub
+participant "JudgeOrchestrator" as Orch
+participant "SandboxRun" as Run
+participant "<<external>>\nSandboxRunner" as Sandbox
+
+U -> SubSvc : submitSolution(problem, sourceCode, language)
+activate SubSvc
+SubSvc -> Sub : validateConstraints(maxSizeKb, allowedLanguages)
+activate Sub
+Sub --> SubSvc : isValid
+deactivate Sub
+
+alt isValid == true
+  SubSvc ->> Orch : enqueueSubmission(submissionId)
+  SubSvc --> U : queued(submissionId)
+else isValid == false
+  SubSvc --> U : validationError(reason)
+end
+deactivate SubSvc
+
+opt isValid == true
+  activate Orch
+  Orch -> Sub : startEvaluation()
+  activate Sub
+  Sub --> Orch : status = Compiling
+  deactivate Sub
+
+  Orch -> Orch : loadTestCasesAndChecker(problemId)
+
+  Orch -> Sandbox : compile(sourceCode, language)
+  activate Sandbox
+  Sandbox --> Orch : compileResult
+  deactivate Sandbox
+
+  alt compileResult.ok == true
+    Orch -> Sub : compilationSucceeded()
+    activate Sub
+    Sub --> Orch : status = RunningTests
+    deactivate Sub
+
+    loop є ще TestCase і перевірку не зупинено
+      create Run
+      Orch -> Run : <<create>>(submissionId, testCase)
+
+      Orch -> Sandbox : executeTest(binary, testCase, limits)
+      activate Sandbox
+      Sandbox --> Orch : execResult
+      deactivate Sandbox
+
+      opt execResult == sandboxUnavailable
+        Orch -> Sub : suspendEvaluation()
+        activate Sub
+        Sub --> Orch : status = Suspended
+        deactivate Sub
+        Orch -> Sub : resumeEvaluation()
+        activate Sub
+        Sub --> Orch : status = RunningTests (via H)
+        deactivate Sub
+        Orch -> Sandbox : executeTest(binary, testCase, limits)
+        activate Sandbox
+        Sandbox --> Orch : execResult
+        deactivate Sandbox
+      end
+
+      Orch ->> Sub : reportResourceUsage(timeMs, memMb)
+
+      alt execResult.withinLimits == true
+        Orch -> Sub : testExecuted()
+        activate Sub
+        Sub --> Orch : status = CheckingOutput
+        deactivate Sub
+
+        Orch -> Sandbox : checkOutput(actual, expected, checkerType)
+        activate Sandbox
+        Sandbox --> Orch : outputValid
+        deactivate Sandbox
+
+        alt outputValid && hasMoreTests
+          Orch -> Sub : checkPassed()
+          activate Sub
+          Sub --> Orch : status = RunningTests
+          deactivate Sub
+        else !outputValid
+          Orch -> Sub : applyVerdict(Rejected, timeMs, memMb)
+          activate Sub
+          Sub --> Orch : status = Rejected
+          deactivate Sub
+        else !hasMoreTests && outputValid
+          Orch -> Sub : applyVerdict(Accepted, maxTimeMs, maxMemMb)
+          activate Sub
+          Sub --> Orch : status = Accepted
+          deactivate Sub
+        end
+      else limitOrRuntimeError
+        Orch -> Sub : applyVerdict(Rejected, timeMs, memMb)
+        activate Sub
+        Sub --> Orch : status = Rejected
+        deactivate Sub
+      end
+
+      Orch -> Run : <<destroy>>
+      destroy Run
+    end
+  else compilationError
+    Orch -> Sub : applyVerdict(Rejected, 0, 0)
+    activate Sub
+    Sub --> Orch : status = Rejected
+    deactivate Sub
+  end
+
+  Orch ->> SubSvc : evaluationCompleted(submissionId, status)
+  deactivate Orch
+
+  activate SubSvc
+  ref over SubSvc, Sub : Оновити ScoreboardEntry з урахуванням заморозки
+  SubSvc ->> U : notifyVerdict(submissionId, status)
+  deactivate SubSvc
+end
+@enduml

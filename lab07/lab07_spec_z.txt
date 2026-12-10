@@ -1,0 +1,173 @@
+Лабораторна робота №7. Z-специфікація фрагмента платформи CodeArena:
+перевірка розв'язків, призупинення з історією та апеляції.
+Ідентифікатори узгоджено з glossary.md (латиниця, без апострофів).
+
+[SUBMISSION, CONTEST, APPEAL]
+
+SUBMISSION_STATUS ::= Queued | Compiling | RunningTests | CheckingOutput
+                    | Suspended | Accepted | Rejected | Rejudging | Disqualified
+
+CONTEST_STATUS ::= Draft | Scheduled | Running | Frozen | Finished
+
+APPEAL_STATUS ::= AppealOpen | AppealApproved | AppealRejected
+
+evaluating == {Compiling, RunningTests, CheckingOutput}
+acceptingContests == {Running, Frozen}
+startedContests == {Running, Frozen, Finished}
+appealableVerdicts == {Rejected, Disqualified}
+
+│ MAX_CODE_SIZE_KB : ℕ
+├──────────────────────────
+│ MAX_CODE_SIZE_KB = 64
+
+┌─ JudgeSystem ──────────────────────────────────────────────────────────
+│ contestStatus  : CONTEST ⇸ CONTEST_STATUS
+│ contestMaxSize : CONTEST ⇸ 1 .. MAX_CODE_SIZE_KB
+│ subStatus      : SUBMISSION ⇸ SUBMISSION_STATUS
+│ subContest     : SUBMISSION ⇸ CONTEST
+│ subCodeSize    : SUBMISSION ⇸ 1 .. MAX_CODE_SIZE_KB
+│ appealOf       : APPEAL ⤔ SUBMISSION
+│ appealStatus   : APPEAL ⇸ APPEAL_STATUS
+│ savedSubstate  : SUBMISSION ⇸ evaluating
+├────────────────────────────────────────────────────────────────────────
+│ dom contestMaxSize = dom contestStatus
+│ dom subCodeSize = dom subStatus
+│ dom subContest ⊆ dom subStatus
+│ ran subContest ⊆ { c : dom contestStatus | contestStatus c ∈ startedContests }
+│ dom appealStatus = dom appealOf
+│ ran appealOf ⊆ dom subStatus
+│ ∀ a : dom appealOf • appealStatus a = AppealOpen ⇒ subStatus (appealOf a) ∈ appealableVerdicts
+│ dom savedSubstate = { s : dom subStatus | subStatus s = Suspended }
+└────────────────────────────────────────────────────────────────────────
+
+┌─ InitJudgeSystem ──────────────────────────────────────────────────────
+│ JudgeSystem'
+├────────────────────────────────────────────────────────────────────────
+│ contestStatus' = ∅ ∧ contestMaxSize' = ∅
+│ subStatus' = ∅ ∧ subContest' = ∅ ∧ subCodeSize' = ∅
+│ appealOf' = ∅ ∧ appealStatus' = ∅ ∧ savedSubstate' = ∅
+└────────────────────────────────────────────────────────────────────────
+
+┌─ SubmitSolution ───────────────────────────────────────────────────────
+│ ΔJudgeSystem
+│ s? : SUBMISSION
+│ c? : CONTEST
+│ size? : ℕ
+├────────────────────────────────────────────────────────────────────────
+│ s? ∉ dom subStatus
+│ c? ∈ dom contestStatus
+│ contestStatus c? ∈ acceptingContests
+│ 1 ≤ size? ∧ size? ≤ contestMaxSize c?
+│ subStatus' = subStatus ∪ {s? ↦ Queued}
+│ subContest' = subContest ∪ {s? ↦ c?}
+│ subCodeSize' = subCodeSize ∪ {s? ↦ size?}
+│ contestStatus' = contestStatus ∧ contestMaxSize' = contestMaxSize
+│ appealOf' = appealOf ∧ appealStatus' = appealStatus
+│ savedSubstate' = savedSubstate
+└────────────────────────────────────────────────────────────────────────
+
+┌─ SuspendEvaluation ────────────────────────────────────────────────────
+│ ΔJudgeSystem
+│ s? : SUBMISSION
+│ saved! : SUBMISSION_STATUS
+├────────────────────────────────────────────────────────────────────────
+│ s? ∈ dom subStatus
+│ subStatus s? ∈ evaluating
+│ saved! = subStatus s?
+│ savedSubstate' = savedSubstate ∪ {s? ↦ subStatus s?}
+│ subStatus' = subStatus ⊕ {s? ↦ Suspended}
+│ contestStatus' = contestStatus ∧ contestMaxSize' = contestMaxSize
+│ subContest' = subContest ∧ subCodeSize' = subCodeSize
+│ appealOf' = appealOf ∧ appealStatus' = appealStatus
+└────────────────────────────────────────────────────────────────────────
+
+┌─ ResumeEvaluation ─────────────────────────────────────────────────────
+│ ΔJudgeSystem
+│ s? : SUBMISSION
+│ restored! : SUBMISSION_STATUS
+├────────────────────────────────────────────────────────────────────────
+│ s? ∈ dom savedSubstate
+│ restored! = savedSubstate s?
+│ subStatus' = subStatus ⊕ {s? ↦ restored!}
+│ savedSubstate' = {s?} ⩤ savedSubstate
+│ contestStatus' = contestStatus ∧ contestMaxSize' = contestMaxSize
+│ subContest' = subContest ∧ subCodeSize' = subCodeSize
+│ appealOf' = appealOf ∧ appealStatus' = appealStatus
+└────────────────────────────────────────────────────────────────────────
+
+┌─ CreateAppeal ─────────────────────────────────────────────────────────
+│ ΔJudgeSystem
+│ a? : APPEAL
+│ s? : SUBMISSION
+├────────────────────────────────────────────────────────────────────────
+│ a? ∉ dom appealOf
+│ s? ∈ dom subStatus
+│ subStatus s? ∈ appealableVerdicts
+│ s? ∉ ran appealOf
+│ appealOf' = appealOf ∪ {a? ↦ s?}
+│ appealStatus' = appealStatus ∪ {a? ↦ AppealOpen}
+│ contestStatus' = contestStatus ∧ contestMaxSize' = contestMaxSize
+│ subStatus' = subStatus ∧ subContest' = subContest
+│ subCodeSize' = subCodeSize ∧ savedSubstate' = savedSubstate
+└────────────────────────────────────────────────────────────────────────
+
+┌─ ContestAcceptedSubmissions ───────────────────────────────────────────
+│ ΞJudgeSystem
+│ c? : CONTEST
+│ accepted! : ℙ SUBMISSION
+├────────────────────────────────────────────────────────────────────────
+│ c? ∈ dom contestStatus
+│ accepted! = { s : dom subContest | subContest s = c? ∧ subStatus s = Accepted }
+└────────────────────────────────────────────────────────────────────────
+
+RESPONSE ::= Ok | AlreadyDisqualified | EvaluationInProgress | UnknownSubmission
+
+┌─ DisqualifySubmission ─────────────────────────────────────────────────
+│ ΔJudgeSystem
+│ s? : SUBMISSION
+├────────────────────────────────────────────────────────────────────────
+│ s? ∈ dom subStatus
+│ subStatus s? ∈ {Accepted, Rejected}
+│ subStatus' = subStatus ⊕ {s? ↦ Disqualified}
+│ contestStatus' = contestStatus ∧ contestMaxSize' = contestMaxSize
+│ subContest' = subContest ∧ subCodeSize' = subCodeSize
+│ appealOf' = appealOf ∧ appealStatus' = appealStatus
+│ savedSubstate' = savedSubstate
+└────────────────────────────────────────────────────────────────────────
+
+┌─ AlreadyDisqualifiedErr ───────────────────────────────────────────────
+│ ΞJudgeSystem
+│ s? : SUBMISSION
+│ r! : RESPONSE
+├────────────────────────────────────────────────────────────────────────
+│ s? ∈ dom subStatus
+│ subStatus s? = Disqualified
+│ r! = AlreadyDisqualified
+└────────────────────────────────────────────────────────────────────────
+
+┌─ EvaluationInProgressErr ──────────────────────────────────────────────
+│ ΞJudgeSystem
+│ s? : SUBMISSION
+│ r! : RESPONSE
+├────────────────────────────────────────────────────────────────────────
+│ s? ∈ dom subStatus
+│ subStatus s? ∈ {Queued, Rejudging, Suspended} ∪ evaluating
+│ r! = EvaluationInProgress
+└────────────────────────────────────────────────────────────────────────
+
+┌─ UnknownSubmissionErr ─────────────────────────────────────────────────
+│ ΞJudgeSystem
+│ s? : SUBMISSION
+│ r! : RESPONSE
+├────────────────────────────────────────────────────────────────────────
+│ s? ∉ dom subStatus
+│ r! = UnknownSubmission
+└────────────────────────────────────────────────────────────────────────
+
+Success ≙ [ r! : RESPONSE | r! = Ok ]
+
+DisqualifySubmissionTotal ≙
+  (DisqualifySubmission ∧ Success)
+  ∨ AlreadyDisqualifiedErr
+  ∨ EvaluationInProgressErr
+  ∨ UnknownSubmissionErr

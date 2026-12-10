@@ -1,0 +1,66 @@
+@startuml
+title Діаграма станів Submission (Лаб. 5) з нумерацією переходів T1–T20 та I1
+hide empty description
+
+[*] --> Queued : T1
+
+state Queued
+Queued : entry / enqueueToJudgeQueue()
+Queued : exit / dequeueFromJudgeQueue()
+
+Queued --> Evaluating : T2 startEvaluation()
+
+state Evaluating {
+  [*] --> Compiling
+
+  state Compiling
+  Compiling : entry / allocateSandboxContainer()
+  Compiling : exit / saveCompilerLog()
+
+  state RunningTests
+  RunningTests : entry / startTestTimer()
+  RunningTests : exit / stopTestTimer()
+  RunningTests : I1 reportResourceUsage(timeMs, memMb) / recordPeakMetrics()
+
+  state CheckingOutput
+
+  Compiling --> RunningTests : T3 compilationSucceeded()
+  RunningTests --> CheckingOutput : T5 testExecuted() [withinLimits]
+  CheckingOutput --> RunningTests : T7 checkPassed() [hasMoreTests]
+}
+
+state Suspended
+Suspended : entry / saveEvaluationCheckpoint()
+
+Evaluating --> Suspended : T10a/b/c suspendEvaluation() [sandboxUnavailable]
+Suspended --> Evaluating[H] : T11a/b/c resumeEvaluation() [workerAvailable]
+
+Compiling --> Rejected : T4 applyVerdict(Rejected) [compilationError]
+RunningTests --> Rejected : T6 applyVerdict(Rejected) [limitOrRuntimeError]
+CheckingOutput --> Accepted : T8 applyVerdict(Accepted) [!hasMoreTests && outputValid]
+CheckingOutput --> Rejected : T9 applyVerdict(Rejected) [!outputValid]
+
+state Accepted
+Accepted : entry / updateScoreboard()
+
+state Rejected
+Rejected : entry / notifyParticipant()
+
+state Rejudging
+Rejudging : entry / clearPreviousTestResults()
+
+state Disqualified
+Disqualified : entry / excludeFromScoreboard()
+
+Accepted --> Rejudging : T12 markForRejudge() [testsChanged || appealApproved]
+Rejected --> Rejudging : T13 markForRejudge() [testsChanged || appealApproved]
+Rejudging --> Evaluating : T14 startEvaluation()
+
+Accepted --> Disqualified : T15 disqualify(reason) [violationConfirmed]
+Rejected --> Disqualified : T16 disqualify(reason) [violationConfirmed]
+Disqualified --> Rejudging : T17 markForRejudge() [moderatorAppealApproved]
+
+Accepted --> [*] : T18 archive() [contestFinished]
+Rejected --> [*] : T19 archive() [contestFinished]
+Disqualified --> [*] : T20 archive() [contestFinished]
+@enduml

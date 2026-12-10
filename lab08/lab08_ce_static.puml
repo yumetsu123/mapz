@@ -1,0 +1,20 @@
+@startuml
+title check UniqueCompetitorInScoreboard for 2 — знайдено контрприклад
+skinparam defaultFontName "DejaVu Sans"
+
+object "Contest0" as C0 #E3EEFB {
+  status = Running
+}
+object "ScoreboardEntry0" as E0 #FFF4D6
+object "ScoreboardEntry1" as E1 #FFF4D6
+object "Participant0" as P0 #FDE2E2
+
+C0 --> E0 : entries
+C0 --> E1 : entries
+E0 -[#C0392B,bold]-> P0 : <color:#C0392B>competitor</color>
+E1 -[#C0392B,bold]-> P0 : <color:#C0392B>competitor</color>
+
+legend bottom
+  <color:#C0392B>**Порушення:**</color> два різні рядки ScoreboardEntry одного контесту посилаються на одного Participant0
+endlegend
+@enduml

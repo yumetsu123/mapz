@@ -1,0 +1,44 @@
+@startuml
+!include <C4/C4_Component>
+title Діаграма компонентів (C4, рівень 3): модулі контейнера Core API та метрики стабільності
+LAYOUT_TOP_DOWN()
+HIDE_STEREOTYPE()
+
+Boundary(coreApi, "Core API (модульний моноліт)", "контейнер") {
+  Component(fairness, "FairnessModule", "TypeScript-модуль", "Appeal, PlagiarismReport, AuditLogEntry; модерація й антиплагіат
+Ca = 0, Ce = 4, I = 1,00")
+  Component(submission, "SubmissionModule", "TypeScript-модуль", "Submission, TestRunResult; валідація, постановка в JudgeQueue, вердикти
+Ca = 1, Ce = 3, I = 0,75")
+  Component(contest, "ContestModule", "TypeScript-модуль", "Contest, Problem, TestCase, ScoreboardEntry, Clarification
+Ca = 2, Ce = 2, I = 0,50")
+  Component(identity, "IdentityModule", "TypeScript-модуль", "User, ProblemSetter, Moderator, Competitor, Participant, Team; JWT
+Ca = 3, Ce = 1, I = 0,25")
+  Component(shared, "SharedKernel", "TypeScript-модуль", "Auditable, перелічення статусів, типи ідентифікаторів, базові події
+Ca = 4, Ce = 0, I = 0,00")
+}
+
+Rel(fairness, submission, "Перевіряє статус і дискваліфікує розв'язок")
+Rel(fairness, contest, "Виключає сабміт або конкурсанта зі ScoreboardEntry")
+Rel(fairness, identity, "Перевіряє права Moderator і ProblemSetter")
+Rel(fairness, shared, "Використовує Auditable і статуси")
+
+Rel(submission, contest, "Перевіряє вікно, ліміти та оновлює ScoreboardEntry")
+Rel(submission, identity, "Перевіряє Participant і Team")
+Rel(submission, shared, "Використовує Auditable і статуси")
+
+Rel(contest, identity, "Перевіряє ProblemSetter і Competitor")
+Rel(contest, shared, "Використовує Auditable і статуси")
+
+Rel(identity, shared, "Використовує ідентифікатори й базові типи")
+
+skinparam legendFontColor #222222
+skinparam legendBackgroundColor #FAFAFA
+skinparam legendBorderColor #BBBBBB
+legend right
+  |<#85BBF0>   | компонент (модуль) |
+  | - - - | межа контейнера |
+  | Ca | доцентрові залежності (хто залежить від модуля) |
+  | Ce | відцентрові залежності (від кого залежить модуль) |
+  | I | нестабільність Ce / (Ca + Ce) |
+endlegend
+@enduml
